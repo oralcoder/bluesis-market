@@ -1,0 +1,200 @@
+### REST Client 테스트 스크립트 - Product & Log 도메인
+### 
+### 실행 순서:
+### 1. 카테고리 생성 (필수)
+### 2. 상품 생성
+### 3. 상품 목록 조회 (검색 로그 자동 기록)
+### 4. 상품 상세 조회 (검색 로그 자동 기록)
+### 5. 검색 로그 조회
+### 6. 상품 수정
+### 7. 상품 삭제
+
+@baseUrl = http://localhost:8000
+
+### ========================================
+### Step 0: 기초 데이터 생성
+### ========================================
+
+### 사용자 생성 (로그 기록용)
+# @name user_id
+POST {{baseUrl}}/api/v1/users
+Content-Type: application/json
+
+{
+  "email": "oralcoder@gmail.com",
+  "username": "oralcoder",
+  "user_type": "teacher",
+  "password": "securepassword"
+}
+
+### 카테고리 생성
+# @name create_category
+POST {{baseUrl}}/api/v1/products/categories
+Content-Type: application/json
+
+{
+  "category_name": "채소류"
+}
+
+### ========================================
+### Step 1: 상품 생성
+### ========================================
+
+# @name create_product
+POST {{baseUrl}}/api/v1/products
+Content-Type: application/json
+
+{
+  "product_name": "유기농 당근",
+  "category_id": {{create_category.response.body.category_id}},
+  "sku": "CARROT-001",
+  "unit_price": 5000.00,
+  "origin": "제주도",
+  "description": "신선한 유기농 당근입니다.",
+  "is_active": true,
+  "images": [
+    {
+      "image_url": "https://example.com/images/carrot1.jpg",
+      "display_order": 1
+    },
+    {
+      "image_url": "https://example.com/images/carrot2.jpg",
+      "display_order": 2
+    }
+  ]
+}
+
+### ========================================
+### Step 2: 상품 목록 조회 (검색 로그 자동 기록)
+### ========================================
+
+# @name get_products
+GET {{baseUrl}}/api/v1/products?search_keyword=당근&limit=10
+X-User-Id: {{user_id.response.body.user_id}}
+
+### ========================================
+### Step 3: 상품 상세 조회 (검색 로그 자동 기록)
+### ========================================
+
+# @name get_product
+GET {{baseUrl}}/api/v1/products/{{create_product.response.body.product_id}}
+X-User-Id: {{user_id.response.body.user_id}}
+
+### ========================================
+### Step 4-1: 검색 로그 목록 조회
+### ========================================
+
+# @name get_search_logs
+GET {{baseUrl}}/api/v1/search-logs?user_id={{user_id.response.body.user_id}}&limit=20
+
+### ========================================
+### Step 4-2: 사용자별 검색 히스토리 조회
+### ========================================
+
+# @name get_user_history
+GET {{baseUrl}}/api/v1/search-logs/users/{{user_id.response.body.user_id}}/history?limit=10
+
+### ========================================
+### Step 5: 상품 수정
+### ========================================
+
+# @name update_product
+PATCH {{baseUrl}}/api/v1/products/{{create_product.response.body.product_id}}
+Content-Type: application/json
+
+{
+  "product_name": "프리미엄 유기농 당근",
+  "unit_price": 6000.00,
+  "description": "최상급 유기농 당근으로 업그레이드되었습니다."
+}
+
+### ========================================
+### Step 6: 상품 이미지 추가
+### ========================================
+
+# @name add_product_image
+POST {{baseUrl}}/api/v1/products/{{create_product.response.body.product_id}}/images
+Content-Type: application/json
+
+{
+  "image_url": "https://example.com/images/carrot3.jpg",
+  "display_order": 3
+}
+
+### ========================================
+### Step 7: 상품 삭제
+### ========================================
+
+# @name delete_product
+DELETE {{baseUrl}}/api/v1/products/{{create_product.response.body.product_id}}
+
+### ========================================
+### Step 8: 카테고리 삭제 (정리)
+### ========================================
+
+# @name delete_category
+DELETE {{baseUrl}}/api/v1/products/categories/{{create_category.response.body.category_id}}
+
+### ========================================
+### 추가 테스트: 필터링 조회
+### ========================================
+
+### 카테고리별 상품 조회
+# @name get_products_by_category
+GET {{baseUrl}}/api/v1/products?category_id={{create_category.response.body.category_id}}&limit=20
+
+### 활성 상품만 조회
+# @name get_active_products
+GET {{baseUrl}}/api/v1/products?is_active=true&limit=20
+
+### 검색 키워드로 조회 (로그 기록)
+# @name search_products
+GET {{baseUrl}}/api/v1/products?search_keyword=유기농&limit=10
+X-User-Id: {{user_id.response.body.user_id}}
+
+### 특정 날짜의 검색 로그 조회
+# @name get_logs_by_date
+GET {{baseUrl}}/api/v1/search-logs?search_date=2025-12-12
+
+### 검색 키워드로 로그 필터링
+# @name get_logs_by_keyword
+GET {{baseUrl}}/api/v1/search-logs?keyword=당근
+
+### ========================================
+### 에러 케이스 테스트
+### ========================================
+
+### 존재하지 않는 상품 조회
+# @name get_nonexistent_product
+GET {{baseUrl}}/api/v1/products/99999
+
+### 존재하지 않는 상품 수정
+# @name update_nonexistent_product
+PATCH {{baseUrl}}/api/v1/products/99999
+Content-Type: application/json
+
+{
+  "product_name": "존재하지 않는 상품"
+}
+
+### 잘못된 카테고리 ID로 상품 생성
+# @name create_product_invalid_category
+POST {{baseUrl}}/api/v1/products
+Content-Type: application/json
+
+{
+  "product_name": "테스트 상품",
+  "category_id": 99999,
+  "unit_price": 1000.00,
+  "images": []
+}
+
+### ========================================
+### Health Check
+### ========================================
+
+# @name health_check
+GET {{baseUrl}}/health
+
+# @name db_health_check
+GET {{baseUrl}}/health/db
